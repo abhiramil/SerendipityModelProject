@@ -66,40 +66,25 @@ profiles, and `ExperimentRunner` trains and evaluates models and writes one JSON
 `PAIRS` lists (run a, run b, metric); `run_paired()` rebuilds per-user test scores from saved `*_best.pt` checkpoints (baselines are refit), joins on user id and bootstraps the mean difference a - b. Output: `/kaggle/working/paired_cis.csv`. Intervals cover sampling of test users only (one seed) and are not corrected for multiple comparisons.
  
 ## Running
+
+### Quick start: just run the notebook
  
-Environment: Python 3.10+, `torch`, `polars`, `numpy`, `scipy`, `scikit-learn`, `psutil`.
+**You do not need to download data, preprocess anything, or run any stage by hand.** The Kaggle notebook
+(`kaggle_run.ipynb`) already has everything attached:
  
-```bash
-# 1) Stage 1 (once; writes the Parquet cache)
-python -c "from stage1_data import *; cfg=DataConfig(reviews_path='reviews.json', meta_path='meta.json', cache_dir='cache', debug_user_frac=None, region_method='kmeans', region_kmeans_k=9); run_stage1(cfg)"
+- the **code** (`nc-code` dataset: the four `.py` files plus `paired_compare.py`): <a href=https://kaggle.com/datasets/7a5af22c7d095c832358a85986143fdbc36c682b799859aa34843b1b1064a022> Link to the code on Kaggle </a>
+- the **Stage 1 cache** (`nc-cache` dataset: the cleaned Parquet tables, so the raw 2.5 GB JSON is never touched): <a href= https://kaggle.com/datasets/09ecb3689ee8d93d96b9814bfd03eabcfe91abc1b7f7cabed2105a3c32734f6d> Link to the cache on Kaggle </a>
  
-# 2) Ablation grid on two GPUs (each worker takes a share; finished runs are skipped on restart)
-CUDA_VISIBLE_DEVICES=0 python -u run_grid_worker.py --worker 0 --n-workers 2
-CUDA_VISIBLE_DEVICES=1 python -u run_grid_worker.py --worker 1 --n-workers 2
-```
+Steps:
  
-Extra runs: add `--extra` to both worker commands. Paired CIs (after the workers finish, in a notebook cell):
+1. Open notebook on Kaggle with both datasets attached in input area and a **GPU accelerator** (two GPUs if available).
+2. Click **Run All** (or run the cells top to bottom).
+   - Setup cell: copies the code and cache into `/kaggle/working`.
+   - Launch cell: starts the ablation workers and writes one JSON per run to `/kaggle/working/results`.
+   - Paired-CI cell: `pc.run_paired()`, writes `/kaggle/working/paired_cis.csv`.
+3. Read the results tables printed at the end of the notebook.
  
-```python
-import sys; sys.path.insert(0, "/kaggle/working/code")
-import paired_compare as pc
-table = pc.run_paired()
-```
- 
-One GPU: use `--n-workers 1`. Settings in the grid: lr 1e-2, 30 epochs, eval every 2, patience 5.
-Results are JSON files in `/kaggle/working/results`; `ResultsLogger(...).table()` prints them sorted by `sa_ndcg`.
-The `*_oracle` metrics are the ones to compare across scarcity levels.
- 
-## Main results (50,000 test users, top-4, single seed)
- 
-| Method | NDCG@4 | SA-NDCG@4 | Match err. |
-|---|---|---|---|
-| Popularity (user-balanced) | 0.0068 | 0.0015 | 0.163 |
-| ItemKNN | 0.0419 | 0.0086 | 0.188 |
-| GNN base (category-region edges) | 0.0258 | 0.0060 | 0.167 |
-| GNN, bipartite + region negatives + match loss | 0.0313 | 0.0080 | 0.151 |
- 
-With only 2 or 5 training reviews per user the GNN beats ItemKNN; with 10 or more ItemKNN is better. Full tables and paired CIs are in the report.
+The full grid is long. Finished runs are skipped if you restart, so it is safe to stop and resume.
  
 ## What I wrote vs. what I used
  
